@@ -1,0 +1,9 @@
+flask
+flask-cors
+pandas
+openpyxl
+google-genai
+
+
+gunicorn
+

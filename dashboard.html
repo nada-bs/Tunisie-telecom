@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Centre de Pilotage TT — Objectifs 2025</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script>
+  window.addEventListener('load', function(){
+    if (typeof Chart === 'undefined') {
+      var s = document.createElement('script');
+      s.src = 'https://unpkg.com/chart.js@4.4.3/dist/chart.umd.min.js';
+      s.onerror = function(){ window.__chartLoadFailed = true; };
+      document.head.appendChild(s);
+    }
+  });
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css">
+<style>
+:root{
+  --bg-0:#03040a;
+  --bg-1:#080a16;
+  --bg-2:#0c1022;
+  --panel:rgba(255,255,255,0.035);
+  --panel-hover:rgba(255,255,255,0.065);
+  --border:rgba(255,255,255,0.08);
+  --border-hover:rgba(255,255,255,0.2);
+  --tx-0:#f3f5ff;
+  --tx-1:#a9afd6;
+  --tx-2:#585f8c;
+
+  --c-comm:#ffb545;      --c-comm-2:#ffd28a;
+  --c-tech:#31d0ff;      --c-tech-2:#8fe8ff;
+  --c-strat:#b083ff;     --c-strat-2:#d6bcff;
+  --c-fin:#22d99a;       --c-fin-2:#7cf0c6;
+  --c-fwa:#ff6ea8;       --c-fwa-2:#ffa8ca;
+  --c-global-a:#31d0ff;  --c-global-b:#b083ff;
+
+  --s-excellent:#22d99a;
+  --s-good:#31d0ff;
+  --s-warning:#ffb545;
+  --s-critical:#ff5c72;
+
+  --font-mono:'JetBrains Mono',monospace;
+  --font-display:'Space Grotesk',sans-serif;
+  --font-body:'Inter',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{
+  width:100vw;height:100vh;overflow:hidden;
+  background:
+    radial-gradient(ellipse 900px 520px at 10% 6%, rgba(49,208,255,0.09), transparent 60%),
+    radial-gradient(ellipse 950px 620px at 90% 94%, rgba(176,131,255,0.09), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 50% 50%, rgba(34,217,154,0.03), transparent 65%),
+    radial-gradient(ellipse 1300px 900px at 50% 50%, var(--bg-2), var(--bg-0) 78%);
+  color:var(--tx-0);
+  font-family:var(--font-body);
+}
+
+.bg-grid{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
+  background-size:46px 46px;
+  mask-image:radial-gradient(ellipse 82% 82% at 50% 45%, black 28%, transparent 80%);
+}
+.bg-pulses{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;opacity:.55;}
+.pulse-line{
+  position:absolute;left:-15%;width:130%;height:1px;
+  background:linear-gradient(90deg, transparent, rgba(49,208,255,0.55), transparent);
+  animation:pulseSlide 9s linear infinite;
+}
+.pulse-line.p2{background:linear-gradient(90deg, transparent, rgba(176,131,255,0.45), transparent); animation-duration:13s; animation-delay:-4s;}
+.pulse-line.p3{background:linear-gradient(90deg, transparent, rgba(34,217,154,0.4), transparent); animation-duration:16s; animation-delay:-8s;}
+@keyframes pulseSlide{
+  0%{transform:translateX(-100%) translateY(0);}
+  100%{transform:translateX(100%) translateY(0);}
+}
+.bg-noise{
+  position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.3;
+  background:repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, transparent 1px, transparent 3px);
+}
+
+.loading-overlay{
+  position:fixed;inset:0;z-index:9999;background:var(--bg-0);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  transition:opacity .7s ease, visibility .7s;
+}
+.loading-overlay.hidden{opacity:0;visibility:hidden;pointer-events:none;}
+.loader-ring{
+  width:64px;height:64px;border-radius:50%;
+  border:3px solid rgba(49,208,255,0.15);
+  border-top-color:#31d0ff; border-right-color:#b083ff;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-overlay h2{font-family:var(--font-display);font-weight:600;font-size:20px;color:var(--tx-1);letter-spacing:.3px;}
+.loading-overlay .status{font-size:13px;color:var(--tx-2);font-family:var(--font-mono);max-width:70vw;text-align:center;}
+.loading-overlay .status.success{color:var(--s-excellent);}
+.loading-overlay .status.error{color:var(--s-critical);}
+.loading-overlay .retry-btn{
+  display:none;margin-top:6px;font-size:12px;color:var(--tx-0);
+  background:rgba(255,255,255,0.06);border:1px solid var(--border-hover);border-radius:20px;
+  padding:8px 18px;cursor:pointer;font-family:var(--font-body);
+}
+.loading-overlay .retry-btn.show{display:inline-flex;align-items:center;gap:7px;}
+.loading-overlay .retry-btn:hover{background:rgba(255,255,255,0.1);}
+
+.dashboard{
+  position:relative;z-index:1;
+  display:grid;
+  grid-template-columns: 17.5vw 1fr 1fr 1fr 17.5vw;
+  grid-template-rows: 7.6vh 1fr 1fr 1fr 4vh;
+  gap: .9vh 1vh;
+  height:100vh;width:100vw;
+  padding: 1.1vh 1.1vw;
+  opacity:0; animation:fadeIn .9s ease .2s forwards;
+}
+@keyframes fadeIn{to{opacity:1;}}
+
+.enter{opacity:0;transform:translateY(14px);animation:enterUp .7s cubic-bezier(.19,1,.22,1) forwards;}
+@keyframes enterUp{to{opacity:1;transform:translateY(0);}}
+.header.enter{animation-delay:.05s;}
+.kpi-1.enter{animation-delay:.12s;} .kpi-2.enter{animation-delay:.2s;} .kpi-3.enter{animation-delay:.28s;}
+.kpi-4.enter{animation-delay:.16s;} .kpi-global.enter{animation-delay:.24s;} .kpi-6.enter{animation-delay:.32s;}
+.chart-1.enter{animation-delay:.18s;} .chart-2.enter{animation-delay:.26s;} .chart-3.enter{animation-delay:.34s;}
+.chart-4.enter{animation-delay:.4s;} .chart-5.enter{animation-delay:.46s;}
+.footer.enter{animation-delay:.52s;}
+
+.header{
+  grid-column:1/-1; grid-row:1;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 1.3vw;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  backdrop-filter:blur(14px);
+  position:relative;
+  overflow:hidden;
+}
+.header::before{
+  content:'';position:absolute;top:0;left:-30%;width:60%;height:2px;
+  background:linear-gradient(90deg, transparent, var(--c-tech), var(--c-strat), transparent);
+  opacity:.85;
+  animation:headerSweep 5s ease-in-out infinite;
+}
+@keyframes headerSweep{
+  0%{left:-30%;} 50%{left:70%;} 100%{left:-30%;}
+}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand-mark{
+  width:38px;height:38px;border-radius:11px;
+  background:linear-gradient(135deg, var(--c-global-a), var(--c-global-b));
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 22px rgba(49,208,255,.4);
+  flex-shrink:0;position:relative;
+}
+.brand-mark::after{
+  content:'';position:absolute;inset:-5px;border-radius:14px;border:1px solid rgba(49,208,255,.35);
+  animation:ringPulse 2.4s ease-out infinite;
+}
+@keyframes ringPulse{0%{transform:scale(.85);opacity:.9;}100%{transform:scale(1.35);opacity:0;}}
+.brand-mark i{font-size:17px;color:#04050b;}
+.brand-text h1{
+  font-family:var(--font-display);font-weight:700;font-size:clamp(15px,1.35vw,20px);
+  letter-spacing:.5px;color:var(--tx-0);
+}
+.brand-text span{font-size:10.5px;color:var(--tx-2);letter-spacing:1.6px;text-transform:uppercase;}
+
+.header-right{display:flex;align-items:center;gap:1.15vw;}
+.anomaly-pill{
+  display:none;align-items:center;gap:7px;font-size:11.5px;color:#ffcf8f;
+  padding:6px 12px;border-radius:20px;background:rgba(255,181,69,0.08);
+  border:1px solid rgba(255,181,69,0.28);font-family:var(--font-mono);font-weight:600;
+  cursor:default;
+}
+.anomaly-pill.show{display:flex;}
+.live-pill{
+  display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx-1);
+  padding:6px 13px;border-radius:20px;background:rgba(34,217,154,0.08);
+  border:1px solid rgba(34,217,154,0.22);
+}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--s-excellent);box-shadow:0 0 9px var(--s-excellent);animation:pulseDot 1.6s ease-in-out infinite;}
+.live-pill.offline{background:rgba(255,92,114,0.08);border-color:rgba(255,92,114,.25);}
+.live-pill.offline .live-dot{background:var(--s-critical);box-shadow:0 0 9px var(--s-critical);}
+@keyframes pulseDot{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.6);}}
+.clock{font-family:var(--font-mono);font-weight:600;font-size:15px;color:var(--tx-0);letter-spacing:.5px;min-width:78px;text-align:center;}
+.source-badge{
+  font-size:10.5px;padding:5px 12px;border-radius:20px;letter-spacing:.5px;
+  background:rgba(49,208,255,0.1);color:#9fdcff;border:1px solid rgba(49,208,255,.25);
+  text-transform:uppercase;font-family:var(--font-mono);
+}
+.reload-btn{
+  display:flex;align-items:center;gap:7px;font-size:12px;color:var(--tx-1);
+  background:var(--panel);border:1px solid var(--border);border-radius:20px;
+  padding:6px 14px;cursor:pointer;transition:.25s;font-family:var(--font-body);
+}
+.reload-btn:hover{border-color:var(--border-hover);color:var(--tx-0);background:var(--panel-hover);}
+.reload-btn i{transition:transform .5s;}
+.reload-btn.spinning i{animation:spin .7s linear infinite;}
+
+.kpi-card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:1vh 1vw;
+  backdrop-filter:blur(12px);
+  cursor:pointer;
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;gap:.9vw;
+  transition:transform .35s cubic-bezier(.23,1,.32,1), border-color .35s, box-shadow .35s;
+}
+.kpi-card::after{
+  content:'';position:absolute;inset:0;border-radius:16px;pointer-events:none;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,0.02);
+}
+.kpi-card:hover{transform:translateY(-3px);border-color:var(--border-hover);box-shadow:0 14px 36px rgba(0,0,0,.45);}
+.kpi-card:active{transform:translateY(-1px) scale(.99);}
+.kpi-card .glow{
+  position:absolute;width:130px;height:130px;border-radius:50%;filter:blur(38px);opacity:.16;
+  top:-40px;right:-40px;pointer-events:none;
+}
+.kpi-card.no-data{opacity:.45;}
+
+.gauge-wrap{position:relative;flex-shrink:0;width:clamp(46px,4.6vw,66px);height:clamp(46px,4.6vw,66px);}
+.gauge-wrap svg{width:100%;height:100%;transform:rotate(-90deg);}
+.gauge-track{fill:none;stroke:rgba(255,255,255,0.06);stroke-width:8;}
+.gauge-fill{fill:none;stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset 1.4s cubic-bezier(.16,1,.3,1), stroke .4s;}
+.gauge-label{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-weight:700;font-size:clamp(11px,1vw,14px);color:var(--tx-0);
+}
+
+.kpi-body{flex:1;min-width:0;}
+.kpi-label{
+  font-size:10.5px;text-transform:uppercase;letter-spacing:1.1px;color:var(--tx-2);font-weight:600;
+  display:flex;align-items:center;gap:6px;
+}
+.kpi-value{
+  font-family:var(--font-mono);font-weight:700;font-size:clamp(19px,1.85vw,27px);
+  margin:1px 0 2px;color:var(--tx-0);line-height:1.1;
+}
+.kpi-sub{font-size:11px;color:var(--tx-2);display:flex;align-items:center;gap:5px;}
+.kpi-sub.status-excellent{color:var(--s-excellent);}
+.kpi-sub.status-good{color:var(--s-good);}
+.kpi-sub.status-warning{color:var(--s-warning);}
+.kpi-sub.status-critical{color:var(--s-critical);}
+
+.kpi-1{grid-column:1;grid-row:2;} .kpi-2{grid-column:1;grid-row:3;} .kpi-3{grid-column:1;grid-row:4;}
+.kpi-4{grid-column:5;grid-row:2;} .kpi-6{grid-column:5;grid-row:4;}
+
+.kpi-global{
+  grid-column:5;grid-row:3;
+  flex-direction:column;align-items:center;justify-content:center;gap:.3vh;
+  text-align:center;
+}
+.kpi-global .gauge-wrap{width:clamp(76px,6.6vw,100px);height:clamp(76px,6.6vw,100px);}
+.kpi-global .gauge-wrap::before{
+  content:'';position:absolute;inset:-14%;border-radius:50%;
+  background:conic-gradient(from 0deg, transparent 0deg, rgba(49,208,255,.28) 40deg, transparent 90deg);
+  animation:radarSpin 3.4s linear infinite;
+  pointer-events:none;
+}
+@keyframes radarSpin{to{transform:rotate(360deg);}}
+.kpi-global .gauge-label{font-size:clamp(16px,1.5vw,22px);}
+.kpi-global .kpi-label{margin-top:2px;}
+.kpi-global .kpi-value{font-size:clamp(11px,1vw,13px);font-weight:500;font-family:var(--font-body);color:var(--tx-1);}
+
+.chart-box{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:1.1vh 1vw .7vh;
+  backdrop-filter:blur(12px);
+  cursor:pointer;
+  display:flex;flex-direction:column;
+  transition:transform .35s cubic-bezier(.23,1,.32,1), border-color .35s, box-shadow .35s;
+  position:relative;overflow:hidden;
+}
+.chart-box:hover{transform:translateY(-2px);border-color:var(--border-hover);box-shadow:0 14px 36px rgba(0,0,0,.42);}
+.chart-title{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--tx-1);font-weight:600;margin-bottom:.6vh;
+}
+.chart-title .ttl{display:flex;align-items:center;gap:7px;}
+.chart-title .score-pill{
+  font-family:var(--font-mono);font-weight:700;font-size:13px;padding:2px 10px;border-radius:20px;
+}
+.chart-title .hint{font-size:9px;color:var(--tx-2);font-weight:400;text-transform:none;letter-spacing:.2px;}
+.chart-canvas-wrap{flex:1;position:relative;min-height:0;}
+.chart-empty{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:var(--tx-2);font-size:12px;flex-direction:column;gap:8px;text-align:center;
+}
+.chart-empty i{font-size:22px;opacity:.5;}
+
+.chart-1{grid-column:2;grid-row:2/4;} .chart-2{grid-column:3;grid-row:2/4;} .chart-3{grid-column:4;grid-row:2/4;}
+.chart-4{grid-column:2/4;grid-row:4;} .chart-5{grid-column:4;grid-row:4;}
+
+.footer{
+  grid-column:1/-1;grid-row:5;
+  display:flex;align-items:center;justify-content:center;gap:2.2vw;
+  font-size:11px;color:var(--tx-2);font-family:var(--font-mono);
+}
+.footer span{display:flex;align-items:center;gap:6px;}
+.footer i{font-size:10px;}
+.footer .legend{display:flex;gap:14px;}
+.legend-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:4px;}
+.footer .accent{color:var(--s-excellent);}
+
+[data-category="COMMERCIAL"] .gauge-fill{stroke:var(--c-comm);}
+[data-category="COMMERCIAL"] .glow{background:var(--c-comm);}
+[data-category="COMMERCIAL"] .kpi-icon,[data-category="COMMERCIAL"] .chart-title i{color:var(--c-comm-2);}
+[data-category="TECHNIQUE"] .gauge-fill{stroke:var(--c-tech);}
+[data-category="TECHNIQUE"] .glow{background:var(--c-tech);}
+[data-category="TECHNIQUE"] .kpi-icon,[data-category="TECHNIQUE"] .chart-title i{color:var(--c-tech-2);}
+[data-category="STRATEGIQUE"] .gauge-fill{stroke:var(--c-strat);}
+[data-category="STRATEGIQUE"] .glow{background:var(--c-strat);}
+[data-category="STRATEGIQUE"] .kpi-icon,[data-category="STRATEGIQUE"] .chart-title i{color:var(--c-strat-2);}
+[data-category="FINANCIER"] .gauge-fill{stroke:var(--c-fin);}
+[data-category="FINANCIER"] .glow{background:var(--c-fin);}
+[data-category="FINANCIER"] .kpi-icon,[data-category="FINANCIER"] .chart-title i{color:var(--c-fin-2);}
+[data-category="FWA"] .gauge-fill{stroke:var(--c-fwa);}
+[data-category="FWA"] .glow{background:var(--c-fwa);}
+[data-category="FWA"] .kpi-icon{color:var(--c-fwa-2);}
+[data-category="global"] .glow{background:var(--c-global-b);}
+
+.detail-overlay{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(2,3,8,0.75);backdrop-filter:blur(16px);
+  display:none;align-items:center;justify-content:center;
+}
+.detail-overlay.active{display:flex;animation:overlayIn .3s ease;}
+@keyframes overlayIn{from{opacity:0;}to{opacity:1;}}
+.detail-card{
+  width:min(920px,88vw);max-height:86vh;overflow-y:auto;
+  background:linear-gradient(180deg, #11162a, #0a0d1c);
+  border:1px solid var(--border-hover);border-radius:22px;
+  padding:2.2vh 2.4vw;
+  box-shadow:0 40px 100px rgba(0,0,0,.6);
+  animation:cardIn .4s cubic-bezier(.23,1,.32,1);
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(24px) scale(.97);}to{opacity:1;transform:translateY(0) scale(1);}}
+.detail-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.6vh;}
+.detail-header h2{font-family:var(--font-display);font-size:21px;font-weight:700;display:flex;align-items:center;gap:11px;}
+.detail-header .score-tag{
+  font-family:var(--font-mono);font-weight:700;font-size:15px;padding:4px 15px;border-radius:20px;
+}
+.close-btn{
+  background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--tx-1);
+  width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:15px;
+  display:flex;align-items:center;justify-content:center;transition:.25s;
+}
+.close-btn:hover{background:rgba(255,92,114,0.15);color:#ff8fa0;transform:rotate(90deg);border-color:rgba(255,92,114,.3);}
+
+.detail-table{width:100%;border-collapse:collapse;margin-bottom:1.6vh;font-size:13px;}
+.detail-table th{
+  text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-2);
+  padding:8px 10px;border-bottom:1px solid var(--border);font-weight:600;
+}
+.detail-table td{padding:10px 10px;border-bottom:1px solid rgba(255,255,255,0.04);color:var(--tx-0);font-family:var(--font-mono);font-size:12.5px;}
+.detail-table td.ind-name{font-family:var(--font-body);}
+.detail-table tr:hover td{background:rgba(255,255,255,0.02);}
+.ind-name{display:flex;align-items:center;gap:7px;font-weight:500;}
+.ind-name i.warn{color:var(--s-warning);font-size:11px;cursor:help;}
+.status-chip{
+  font-family:var(--font-mono);font-weight:700;font-size:12.5px;padding:2px 10px;border-radius:20px;display:inline-block;
+}
+.status-chip.status-excellent{background:rgba(34,217,154,.12);color:var(--s-excellent);}
+.status-chip.status-good{background:rgba(49,208,255,.12);color:var(--s-good);}
+.status-chip.status-warning{background:rgba(255,181,69,.12);color:var(--s-warning);}
+.status-chip.status-critical{background:rgba(255,92,114,.12);color:var(--s-critical);}
+.weight-bar-bg{width:60px;height:5px;border-radius:4px;background:rgba(255,255,255,0.06);display:inline-block;vertical-align:middle;overflow:hidden;margin-left:6px;}
+.weight-bar-fill{height:100%;border-radius:4px;background:var(--tx-2);}
+
+.detail-chart-container{height:26vh;background:rgba(255,255,255,0.02);border-radius:14px;padding:14px;border:1px solid var(--border);}
+.detail-footnote{margin-top:12px;font-size:11.5px;color:var(--tx-2);text-align:center;}
+
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#232a48;border-radius:6px;}
+
+/* ---------- assistant IA (chatbot) ---------- */
+.chat-fab{
+  position:fixed;right:1.6vw;bottom:1.6vh;z-index:900;
+  width:58px;height:58px;border-radius:50%;
+  background:linear-gradient(135deg, var(--c-global-a), var(--c-global-b));
+  display:flex;align-items:center;justify-content:center;
+  border:none;cursor:pointer;
+  box-shadow:0 10px 30px rgba(49,208,255,.35), 0 0 0 1px rgba(255,255,255,.08);
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s;
+  animation:fabIn .6s cubic-bezier(.19,1,.22,1) .8s backwards;
+}
+@keyframes fabIn{from{opacity:0;transform:scale(.4) translateY(20px);}to{opacity:1;transform:scale(1) translateY(0);}}
+.chat-fab:hover{transform:scale(1.08);box-shadow:0 14px 38px rgba(49,208,255,.45), 0 0 0 1px rgba(255,255,255,.12);}
+.chat-fab i{font-size:22px;color:#04050b;}
+.chat-fab .fab-dot{
+  position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;
+  background:var(--s-excellent);border:2px solid var(--bg-0);
+  box-shadow:0 0 8px var(--s-excellent);
+}
+.chat-fab .fab-dot.off{background:var(--s-critical);box-shadow:0 0 8px var(--s-critical);}
+
+.chat-panel{
+  position:fixed;right:1.6vw;bottom:calc(1.6vh + 74px);z-index:901;
+  width:min(400px, 30vw);height:min(640px, 74vh);
+  background:linear-gradient(180deg, #11162a, #0a0d1c);
+  border:1px solid var(--border-hover);border-radius:20px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55);
+  display:flex;flex-direction:column;overflow:hidden;
+  transform:scale(.92) translateY(16px);opacity:0;pointer-events:none;
+  transform-origin:bottom right;
+  transition:transform .32s cubic-bezier(.19,1,.22,1), opacity .25s;
+}
+.chat-panel.open{transform:scale(1) translateY(0);opacity:1;pointer-events:auto;}
+
+.chat-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;border-bottom:1px solid var(--border);
+  background:rgba(255,255,255,0.02);
+}
+.chat-header .who{display:flex;align-items:center;gap:10px;}
+.chat-avatar{
+  width:32px;height:32px;border-radius:9px;flex-shrink:0;
+  background:linear-gradient(135deg, var(--c-global-a), var(--c-global-b));
+  display:flex;align-items:center;justify-content:center;
+}
+.chat-avatar i{font-size:14px;color:#04050b;}
+.chat-header h3{font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--tx-0);}
+.chat-header .sub{font-size:10.5px;color:var(--tx-2);display:flex;align-items:center;gap:5px;}
+.chat-header .sub .dot{width:6px;height:6px;border-radius:50%;background:var(--s-excellent);}
+.chat-header .sub.off .dot{background:var(--s-critical);}
+.chat-close{
+  background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--tx-1);
+  width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:12px;
+  display:flex;align-items:center;justify-content:center;transition:.2s;flex-shrink:0;
+}
+.chat-close:hover{background:rgba(255,92,114,0.15);color:#ff8fa0;border-color:rgba(255,92,114,.3);}
+
+.chat-body{
+  flex:1;overflow-y:auto;padding:14px 14px 4px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.chat-msg{
+  max-width:86%;padding:9px 12px;border-radius:13px;font-size:12.5px;line-height:1.5;
+  animation:msgIn .3s cubic-bezier(.19,1,.22,1);white-space:pre-wrap;word-break:break-word;
+}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.chat-msg.user{
+  align-self:flex-end;background:linear-gradient(135deg, rgba(49,208,255,.22), rgba(176,131,255,.2));
+  color:var(--tx-0);border:1px solid rgba(49,208,255,.25);border-bottom-right-radius:4px;
+}
+.chat-msg.assistant{
+  align-self:flex-start;background:rgba(255,255,255,0.04);color:var(--tx-0);
+  border:1px solid var(--border);border-bottom-left-radius:4px;font-family:var(--font-body);
+}
+.chat-msg.error{
+  align-self:flex-start;background:rgba(255,92,114,0.08);color:#ffb3bf;
+  border:1px solid rgba(255,92,114,.25);font-size:11.5px;
+}
+.chat-msg.system-hint{
+  align-self:center;background:transparent;color:var(--tx-2);font-size:11px;text-align:center;max-width:95%;
+}
+.chat-typing{
+  align-self:flex-start;display:flex;gap:4px;padding:10px 13px;
+  background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:13px;border-bottom-left-radius:4px;
+}
+.chat-typing span{width:6px;height:6px;border-radius:50%;background:var(--tx-2);animation:typingBounce 1.2s ease-in-out infinite;}
+.chat-typing span:nth-child(2){animation-delay:.15s;}
+.chat-typing span:nth-child(3){animation-delay:.3s;}
+@keyframes typingBounce{0%,60%,100%{transform:translateY(0);opacity:.5;}30%{transform:translateY(-4px);opacity:1;}}
+
+.chat-suggestions{
+  display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 12px;
+}
+.chat-chip{
+  font-size:10.5px;color:var(--tx-1);background:rgba(255,255,255,0.04);
+  border:1px solid var(--border);border-radius:20px;padding:6px 11px;cursor:pointer;transition:.2s;
+  font-family:var(--font-body);
+}
+.chat-chip:hover{background:rgba(49,208,255,.1);border-color:rgba(49,208,255,.3);color:var(--tx-0);}
+
+.chat-input-row{
+  display:flex;align-items:flex-end;gap:8px;padding:12px 14px;border-top:1px solid var(--border);
+  background:rgba(255,255,255,0.015);
+}
+.chat-input{
+  flex:1;resize:none;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:12px;padding:9px 12px;color:var(--tx-0);font-family:var(--font-body);font-size:12.5px;
+  max-height:90px;line-height:1.4;outline:none;transition:border-color .2s;
+}
+.chat-input:focus{border-color:rgba(49,208,255,.4);}
+.chat-input::placeholder{color:var(--tx-2);}
+.chat-send{
+  width:36px;height:36px;border-radius:10px;flex-shrink:0;border:none;cursor:pointer;
+  background:linear-gradient(135deg, var(--c-global-a), var(--c-global-b));
+  display:flex;align-items:center;justify-content:center;transition:.2s;
+}
+.chat-send:hover{filter:brightness(1.1);transform:scale(1.05);}
+.chat-send:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+.chat-send i{font-size:13px;color:#04050b;}
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-pulses">
+  <div class="pulse-line" style="top:22%"></div>
+  <div class="pulse-line p2" style="top:58%"></div>
+  <div class="pulse-line p3" style="top:81%"></div>
+</div>
+<div class="bg-noise"></div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loader-ring"></div>
+  <h2><i class="fas fa-satellite-dish"></i>&nbsp; Connexion au centre de pilotage</h2>
+  <div class="status" id="loadingStatus">Lecture des indicateurs Excel…</div>
+  <button class="retry-btn" id="retryBtn"><i class="fa-solid fa-rotate"></i> Réessayer</button>
+</div>
+
+<div class="dashboard" id="dashboard">
+
+  <div class="header enter">
+    <div class="brand">
+      <div class="brand-mark"><i class="fa-solid fa-tower-broadcast"></i></div>
+      <div class="brand-text">
+        <h1>Centre de Pilotage TT</h1>
+        <span>Objectifs 2025 · Performance Régionale</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="anomaly-pill" id="anomalyPill" title="Indicateurs avec un objectif atteint à moins de 50%"><i class="fa-solid fa-triangle-exclamation"></i><span id="anomalyCount">0</span> à vérifier</div>
+      <button class="reload-btn" id="reloadBtn"><i class="fa-solid fa-rotate"></i> Actualiser</button>
+      <span class="source-badge" id="sourceBadge">Excel</span>
+      <div class="live-pill" id="livePill"><span class="live-dot"></span><span>LIVE</span></div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </div>
+
+  <div class="kpi-card kpi-1 enter" data-category="COMMERCIAL">
+    <div class="glow"></div>
+    <div class="gauge-wrap"><svg viewBox="0 0 80 80"><circle class="gauge-track" cx="40" cy="40" r="34"/><circle class="gauge-fill" id="gauge-commercial" cx="40" cy="40" r="34"/></svg><div class="gauge-label" id="gaugeLabel-commercial">--</div></div>
+    <div class="kpi-body">
+      <div class="kpi-label"><i class="fa-solid fa-chart-line kpi-icon"></i> <span id="label-commercial">Commercial</span></div>
+      <div class="kpi-value" id="kpi-commercial">--%</div>
+      <div class="kpi-sub" id="kpi-commercial-sub">Chargement…</div>
+    </div>
+  </div>
+
+  <div class="kpi-card kpi-2 enter" data-category="TECHNIQUE">
+    <div class="glow"></div>
+    <div class="gauge-wrap"><svg viewBox="0 0 80 80"><circle class="gauge-track" cx="40" cy="40" r="34"/><circle class="gauge-fill" id="gauge-technique" cx="40" cy="40" r="34"/></svg><div class="gauge-label" id="gaugeLabel-technique">--</div></div>
+    <div class="kpi-body">
+      <div class="kpi-label"><i class="fa-solid fa-microchip kpi-icon"></i> <span id="label-technique">Technique</span></div>
+      <div class="kpi-value" id="kpi-technique">--%</div>
+      <div class="kpi-sub" id="kpi-technique-sub">Chargement…</div>
+    </div>
+  </div>
+
+  <div class="kpi-card kpi-3 enter" data-category="STRATEGIQUE">
+    <div class="glow"></div>
+    <div class="gauge-wrap"><svg viewBox="0 0 80 80"><circle class="gauge-track" cx="40" cy="40" r="34"/><circle class="gauge-fill" id="gauge-strategique" cx="40" cy="40" r="34"/></svg><div class="gauge-label" id="gaugeLabel-strategique">--</div></div>
+    <div class="kpi-body">
+      <div class="kpi-label"><i class="fa-solid fa-flag kpi-icon"></i> <span id="label-strategique">Stratégique</span></div>
+      <div class="kpi-value" id="kpi-strategique">--%</div>
+      <div class="kpi-sub" id="kpi-strategique-sub">Chargement…</div>
+    </div>
+  </div>
+
+  <div class="chart-box chart-1 enter" data-category="COMMERCIAL">
+    <div class="chart-title"><span class="ttl"><i class="fa-solid fa-chart-pie"></i> <span id="chart-label-commercial">Commercial</span></span><span class="score-pill" id="pill-commercial">--%</span></div>
+    <div class="chart-canvas-wrap"><canvas id="chart1"></canvas></div>
+  </div>
+  <div class="chart-box chart-2 enter" data-category="TECHNIQUE">
+    <div class="chart-title"><span class="ttl"><i class="fa-solid fa-chart-pie"></i> <span id="chart-label-technique">Technique</span></span><span class="score-pill" id="pill-technique">--%</span></div>
+    <div class="chart-canvas-wrap"><canvas id="chart2"></canvas></div>
+  </div>
+  <div class="chart-box chart-3 enter" data-category="STRATEGIQUE">
+    <div class="chart-title"><span class="ttl"><i class="fa-solid fa-chart-pie"></i> <span id="chart-label-strategique">Stratégique</span></span><span class="score-pill" id="pill-strategique">--%</span></div>
+    <div class="chart-canvas-wrap"><canvas id="chart3"></canvas></div>
+  </div>
+
+  <div class="kpi-card kpi-4 enter" data-category="FINANCIER">
+    <div class="glow"></div>
+    <div class="gauge-wrap"><svg viewBox="0 0 80 80"><circle class="gauge-track" cx="40" cy="40" r="34"/><circle class="gauge-fill" id="gauge-financier" cx="40" cy="40" r="34"/></svg><div class="gauge-label" id="gaugeLabel-financier">--</div></div>
+    <div class="kpi-body">
+      <div class="kpi-label"><i class="fa-solid fa-coins kpi-icon"></i> <span id="label-financier">Financier</span></div>
+      <div class="kpi-value" id="kpi-financier">--%</div>
+      <div class="kpi-sub" id="kpi-financier-sub">Chargement…</div>
+    </div>
+  </div>
+
+  <div class="kpi-card kpi-global enter" data-category="global">
+    <div class="glow"></div>
+    <div class="gauge-wrap"><svg viewBox="0 0 80 80"><circle class="gauge-track" cx="40" cy="40" r="34"/><circle class="gauge-fill" id="gauge-global" cx="40" cy="40" r="34"/></svg><div class="gauge-label" id="gaugeLabel-global">--</div></div>
+    <div class="kpi-label"><i class="fa-solid fa-star"></i> Score Global</div>
+    <div class="kpi-value" id="kpi-global">Objectifs 2025</div>
+  </div>
+
+  <div class="kpi-card kpi-6 enter" data-category="FWA">
+    <div class="glow"></div>
+    <div class="gauge-wrap"><svg viewBox="0 0 80 80"><circle class="gauge-track" cx="40" cy="40" r="34"/><circle class="gauge-fill" id="gauge-fwa" cx="40" cy="40" r="34"/></svg><div class="gauge-label" id="gaugeLabel-fwa">--</div></div>
+    <div class="kpi-body">
+      <div class="kpi-label"><i class="fa-solid fa-wifi kpi-icon"></i> <span id="label-fwa">FWA</span></div>
+      <div class="kpi-value" id="kpi-fwa">--%</div>
+      <div class="kpi-sub" id="kpi-fwa-sub">Chargement…</div>
+    </div>
+  </div>
+
+  <div class="chart-box chart-4 enter" data-category="FINANCIER">
+    <div class="chart-title"><span class="ttl"><i class="fa-solid fa-chart-column"></i> <span id="chart-label-financier">Financier</span> — détail</span><span class="score-pill" id="pill-financier">--%</span></div>
+    <div class="chart-canvas-wrap"><canvas id="chart4"></canvas></div>
+  </div>
+  <div class="chart-box chart-5 enter" data-category="global">
+    <div class="chart-title"><span class="ttl"><i class="fa-solid fa-chart-line"></i> Trajectoire annuelle</span><span class="hint">Objectif planifié</span></div>
+    <div class="chart-canvas-wrap"><canvas id="chart5"></canvas></div>
+  </div>
+
+  <div class="footer enter">
+    <span class="legend">
+      <span><span class="legend-dot" style="background:var(--s-excellent)"></span>≥100%</span>
+      <span><span class="legend-dot" style="background:var(--s-warning)"></span>80—100%</span>
+      <span><span class="legend-dot" style="background:var(--s-critical)"></span>≤80%</span>
+    </span>
+    <span><i class="fa-solid fa-database"></i> <span id="indicatorCount">0</span> indicateurs</span>
+    <span><i class="fa-solid fa-sync-alt"></i> Rafraîchi il y a <span id="refresh-ago">--</span></span>
+    <span class="accent"><i class="fa-solid fa-clock"></i> <span id="lastUpdate">--</span></span>
+  </div>
+</div>
+
+<div class="detail-overlay" id="detailModal">
+  <div class="detail-card">
+    <div class="detail-header">
+      <h2 id="detailTitle"><i class="fa-solid fa-circle-info"></i> Détails</h2>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="score-tag" id="detailScoreTag"></span>
+        <button class="close-btn" id="closeModal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <table class="detail-table" id="detailTable"></table>
+    <div class="detail-chart-container"><canvas id="detailChart"></canvas></div>
+    <div class="detail-footnote" id="detailFootnote"></div>
+  </div>
+</div>
+
+<!-- ---------- Assistant IA (chatbot) ---------- -->
+<button class="chat-fab" id="chatFab" title="Assistant IA">
+  <i class="fa-solid fa-message"></i>
+  <span class="fab-dot" id="chatFabDot"></span>
+</button>
+
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-header">
+    <div class="who">
+      <div class="chat-avatar"><i class="fa-solid fa-sparkles"></i></div>
+      <div>
+        <h3>Assistant du dashboard</h3>
+        <div class="sub" id="chatStatusLine"><span class="dot"></span><span>Vérification…</span></div>
+      </div>
+    </div>
+    <button class="chat-close" id="chatClose"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="chat-msg system-hint">Pose une question sur les indicateurs affichés — je réponds à partir des données en direct du fichier Excel.</div>
+  </div>
+  <div class="chat-suggestions" id="chatSuggestions">
+    <span class="chat-chip" data-q="Quel est le score global et quels piliers tirent la performance vers le bas ?">Score global ?</span>
+    <span class="chat-chip" data-q="Quels sont les indicateurs en statut critique en ce moment ?">Indicateurs critiques ?</span>
+    <span class="chat-chip" data-q="Résume la performance du pilier Financier en 3 points.">Résumé Financier</span>
+  </div>
+  <div class="chat-input-row">
+    <textarea class="chat-input" id="chatInput" rows="1" placeholder="Écris ta question…"></textarea>
+    <button class="chat-send" id="chatSend"><i class="fa-solid fa-paper-plane"></i></button>
+  </div>
+</div>
+
+<script>
+const API_BASE = window.location.origin && window.location.origin !== 'null'
+  ? window.location.origin
+  : 'http://localhost:5000';
+const API_URL = API_BASE + '/api/data';
+const RELOAD_URL = API_BASE + '/api/reload';
+const CHAT_URL = API_BASE + '/api/chat';
+const CHAT_STATUS_URL = API_BASE + '/api/chat/status';
+const POLL_MS = 5000;
+
+if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+  Chart.register(ChartDataLabels);
+}
+
+const STATUS_COLOR = { excellent:'#22d99a', warning:'#ffb545', critical:'#ff5c72' };
+const CAT_COLOR = {
+  COMMERCIAL: getVar('--c-comm'), TECHNIQUE: getVar('--c-tech'),
+  STRATEGIQUE: getVar('--c-strat'), FINANCIER: getVar('--c-fin')
+};
+// Libellés PAR DEFAUT, utilisés uniquement tant que les données Excel n'ont
+// pas encore été chargées, ou en secours si un pilier n'a pas de libellé.
+// Une fois les données reçues, l'affichage utilise TOUJOURS le texte exact
+// renvoyé par le serveur (categories[cat].label), lui-même lu directement
+// dans la colonne "Pilier" du fichier Excel.
+const DEFAULT_CAT_LABEL = { COMMERCIAL:'Commercial', TECHNIQUE:'Technique', STRATEGIQUE:'Stratégique', FINANCIER:'Financier' };
+const CAT_ICON = { COMMERCIAL:'fa-chart-line', TECHNIQUE:'fa-microchip', STRATEGIQUE:'fa-flag', FINANCIER:'fa-coins' };
+
+function getVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+// Renvoie le libellé à afficher pour un pilier : priorité au texte exact
+// venu d'Excel (categories[cat].label), sinon repli sur le libellé par défaut.
+function catLabel(categories, cat){
+  const c = categories && categories[cat];
+  return (c && c.label) ? c.label : (DEFAULT_CAT_LABEL[cat] || cat);
+}
+
+let currentData = null;
+let lastFetchTime = null;
+let chartInstances = {};
+let detailChartInstance = null;
+let hasLoadedOnce = false;
+
+function fmtNum(n){
+  if(n===null||n===undefined||isNaN(n)) return '—';
+  return n.toLocaleString('fr-FR', {maximumFractionDigits: Math.abs(n) < 10 ? 2 : 0});
+}
+/* 3 paliers : <=80% rouge (critical) · 80-100% orange (warning) · >=100% vert (excellent) */
+function statusFor(v){ if(v>=100)return'excellent'; if(v>80)return'warning'; return'critical'; }
+
+function setGauge(circleId, labelId, value, color){
+  const circle = document.getElementById(circleId);
+  const label = document.getElementById(labelId);
+  if(!circle) return;
+  const r = 34, circumference = 2*Math.PI*r;
+  const pct = Math.max(0, Math.min(100, value));
+  circle.style.stroke = color;
+  circle.setAttribute('stroke-dasharray', circumference);
+  requestAnimationFrame(()=>{
+    circle.style.strokeDashoffset = circumference - (pct/100)*circumference;
+  });
+  if(label){
+    const labelEl = label;
+    let start = parseFloat(labelEl.dataset.val || 0);
+    const t0 = performance.now(), dur=1100;
+    function step(t){
+      const p=Math.min(1,(t-t0)/dur); const e=1-Math.pow(1-p,3);
+      labelEl.textContent = Math.round(start+(value-start)*e)+'%';
+      if(p<1) requestAnimationFrame(step); else labelEl.dataset.val=value;
+    }
+    requestAnimationFrame(step);
+  }
+}
+
+async function fetchData(){
+  try{
+    const res = await fetch(API_URL, { cache:'no-store' });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    if(!data) throw new Error('Réponse vide du serveur');
+    if(data.source === 'error'){
+      throw new Error(data.error || "Erreur de lecture du fichier Excel côté serveur");
+    }
+    if(!data.categories || Object.keys(data.categories).length === 0){
+      throw new Error("Aucune donnée trouvée dans le fichier Excel (vérifiez le nom/emplacement du fichier)");
+    }
+
+    currentData = data;
+    lastFetchTime = Date.now();
+    hasLoadedOnce = true;
+
+    document.getElementById('loadingOverlay').classList.add('hidden');
+    document.getElementById('loadingStatus').textContent = '✓ Connecté';
+    document.getElementById('loadingStatus').className = 'status success';
+    document.getElementById('retryBtn').classList.remove('show');
+    document.getElementById('livePill').classList.remove('offline');
+    document.getElementById('livePill').querySelector('span:last-child').textContent = 'LIVE';
+
+    document.getElementById('sourceBadge').textContent = (data.source||'excel').toUpperCase();
+    document.getElementById('indicatorCount').textContent = data.indicators_count || 0;
+    document.getElementById('lastUpdate').textContent = data.timestamp || '--';
+
+    const anomalyPill = document.getElementById('anomalyPill');
+    if(data.anomalies_count > 0){
+      anomalyPill.classList.add('show');
+      document.getElementById('anomalyCount').textContent = data.anomalies_count;
+    } else {
+      anomalyPill.classList.remove('show');
+    }
+
+    updateDashboard(data);
+    return data;
+  }catch(err){
+    console.error('Erreur:', err);
+    document.getElementById('livePill').classList.add('offline');
+    document.getElementById('livePill').querySelector('span:last-child').textContent = 'HORS LIGNE';
+    if(!hasLoadedOnce){
+      document.getElementById('loadingStatus').textContent = '⚠ ' + err.message + ' — le serveur Flask (app.py) est-il lancé sur ' + API_BASE + ' ?';
+      document.getElementById('loadingStatus').className = 'status error';
+      document.getElementById('retryBtn').classList.add('show');
+    }
+    return null;
+  }
+}
+
+function updateDashboard(data){
+  const categories = data.categories || {};
+  const globalScore = data.global_score || 0;
+
+  Object.keys(DEFAULT_CAT_LABEL).forEach(cat=>{
+    const catData = categories[cat];
+    const key = cat.toLowerCase();
+    const label = catLabel(categories, cat);
+
+    // Met à jour le texte des libellés (carte KPI + titre du graphique)
+    // avec le texte EXACT lu dans Excel pour ce pilier.
+    const labelEl = document.getElementById('label-'+key);
+    if(labelEl) labelEl.textContent = label;
+    const chartLabelEl = document.getElementById('chart-label-'+key);
+    if(chartLabelEl) chartLabelEl.textContent = label;
+
+    const el = document.getElementById('kpi-'+key);
+    const subEl = document.getElementById('kpi-'+key+'-sub');
+    const pillEl = document.getElementById('pill-'+key);
+    const cardEl = document.querySelector('.kpi-card[data-category="'+cat+'"]');
+    if(!catData || !catData.indicators || catData.indicators.length===0){
+      if(el) el.textContent='—';
+      if(subEl){ subEl.textContent='Aucune donnée'; subEl.className='kpi-sub'; }
+      if(cardEl) cardEl.classList.add('no-data');
+      setGauge('gauge-'+key, 'gaugeLabel-'+key, 0, '#585f8c');
+      return;
+    }
+    if(cardEl) cardEl.classList.remove('no-data');
+
+    const score = catData.score || 0;
+    const st = statusFor(score);
+    if(el) el.textContent = score.toFixed(1) + '%';
+    setGauge('gauge-'+key, 'gaugeLabel-'+key, score, STATUS_COLOR[st]);
+
+    if(subEl){
+      const n = (catData.indicators||[]).length;
+      const nOk = (catData.indicators||[]).filter(i=>i.status==='excellent'||i.status==='good').length;
+      subEl.className = 'kpi-sub status-'+st;
+      const icon = score>80 ? 'fa-arrow-up' : 'fa-arrow-down';
+      subEl.innerHTML = `<i class="fa-solid ${icon}"></i> ${nOk}/${n} indicateurs au vert`;
+    }
+    if(pillEl){
+      pillEl.textContent = score.toFixed(1)+'%';
+      pillEl.style.background = STATUS_COLOR[st]+'22';
+      pillEl.style.color = STATUS_COLOR[st];
+    }
+  });
+
+  const gSt = statusFor(globalScore);
+  setGauge('gauge-global','gaugeLabel-global', globalScore, STATUS_COLOR[gSt]);
+
+  let fwa = null;
+  Object.values(categories).forEach(c=>{
+    (c.indicators||[]).forEach(i=>{ if(i.name && i.name.toUpperCase().includes('FWA')) fwa = i; });
+  });
+  if(fwa){
+    const st = statusFor(fwa.value);
+    // Le libellé de la carte FWA reprend lui aussi le nom exact de
+    // l'indicateur tel qu'écrit dans Excel (dynamique).
+    const fwaLabelEl = document.getElementById('label-fwa');
+    if(fwaLabelEl) fwaLabelEl.textContent = fwa.name;
+    document.getElementById('kpi-fwa').textContent = fwa.value.toFixed(1)+'%';
+    setGauge('gauge-fwa','gaugeLabel-fwa', Math.min(100,fwa.value), STATUS_COLOR[st]);
+    const sub = document.getElementById('kpi-fwa-sub');
+    sub.className = 'kpi-sub status-'+st;
+    sub.innerHTML = fwa.value>=100 ? '<i class="fa-solid fa-check"></i> Objectif atteint' : '<i class="fa-solid fa-arrow-trend-up"></i> En progression';
+  }else{
+    document.getElementById('kpi-fwa').textContent='—';
+    document.getElementById('kpi-fwa-sub').textContent='Aucune donnée';
+  }
+
+  updateCharts(categories, data.trend);
+}
+
+function baseOptions(extra){
+  return Object.assign({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false},
+      tooltip:{ backgroundColor:'#131829', titleColor:'#e8ecff', bodyColor:'#c3c9ea',
+        borderColor:'rgba(255,255,255,0.08)', borderWidth:1, cornerRadius:10, padding:11,
+        titleFont:{family:'Space Grotesk', weight:'600'}, bodyFont:{family:'JetBrains Mono'}
+      },
+      datalabels:{ display:false }
+    }
+  }, extra);
+}
+
+/* Affiche le pourcentage juste après/au-dessus de chaque barre, dans la
+   couleur de statut de cette barre (rouge/orange/vert). */
+function barDataLabels(horizontal){
+  return {
+    display:true,
+    clip:false,
+    anchor:'end',
+    align: horizontal ? 'right' : 'end',
+    offset: horizontal ? 4 : 2,
+    color: (ctx)=>{
+      const bg = ctx.dataset.backgroundColor;
+      return Array.isArray(bg) ? bg[ctx.dataIndex] : bg;
+    },
+    font:{ family:'JetBrains Mono', weight:'700', size: 10.5 },
+    formatter:(value)=> (value!==null && value!==undefined ? value.toFixed(1)+'%' : '')
+  };
+}
+
+function setChartEmpty(canvasId, empty){
+  const wrap = document.getElementById(canvasId)?.parentElement;
+  if(!wrap) return;
+  let msg = wrap.querySelector('.chart-empty');
+  if(empty){
+    document.getElementById(canvasId).style.display='none';
+    if(!msg){
+      msg = document.createElement('div');
+      msg.className='chart-empty';
+      msg.innerHTML = '<i class="fa-solid fa-inbox"></i><span>Aucune donnée</span>';
+      wrap.appendChild(msg);
+    }
+  }else{
+    document.getElementById(canvasId).style.display='';
+    if(msg) msg.remove();
+  }
+}
+
+function updateCharts(categories, trend){
+  if (typeof Chart === 'undefined') {
+    console.error('Chart.js indisponible — les graphiques ne peuvent pas être dessinés.');
+    document.getElementById('loadingOverlay').classList.remove('hidden');
+    document.getElementById('loadingStatus').textContent =
+      "⚠ La librairie de graphiques (Chart.js) n'a pas pu se charger (CDN bloqué par le réseau/navigateur). " +
+      "Autorisez cdn.jsdelivr.net et unpkg.com, ou installez Chart.js en local.";
+    document.getElementById('loadingStatus').className = 'status error';
+    document.getElementById('retryBtn').classList.add('show');
+    return;
+  }
+  Object.keys(DEFAULT_CAT_LABEL).forEach((cat, idx)=>{
+    const canvasId = 'chart'+(idx+1);
+    const ctx = document.getElementById(canvasId);
+    if(!ctx) return;
+    const catData = categories[cat];
+    const labels = (catData?.indicators||[]).map(i=>i.name);
+    const values = (catData?.indicators||[]).map(i=>i.value);
+    const colors = (catData?.indicators||[]).map(i=>STATUS_COLOR[i.status]);
+
+    if(chartInstances[canvasId]) chartInstances[canvasId].destroy();
+    if(labels.length===0){ setChartEmpty(canvasId, true); return; }
+    setChartEmpty(canvasId, false);
+
+    chartInstances[canvasId] = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[{ data:values, backgroundColor:colors, borderRadius:6, maxBarThickness:26 }]},
+      options: baseOptions({
+        indexAxis:'y',
+        plugins:{ legend:{display:false}, tooltip: baseOptions().plugins.tooltip, datalabels: barDataLabels(true) },
+        scales:{
+          x:{ beginAtZero:true, max:130, grid:{color:'rgba(255,255,255,0.045)'}, ticks:{color:'#6b7299', font:{size:9.5, family:'JetBrains Mono'}, callback:v=>v+'%'} },
+          y:{ grid:{display:false}, ticks:{color:'#aab0d4', font:{size:10.5} } }
+        },
+        animation:{ duration:900, easing:'easeOutCubic' }
+      })
+    });
+  });
+
+  const ctx4 = document.getElementById('chart4');
+  if(ctx4){
+    if(chartInstances['chart4']) chartInstances['chart4'].destroy();
+    const fin = categories['FINANCIER'];
+    const labels = (fin?.indicators||[]).map(i=>i.name);
+    const values = (fin?.indicators||[]).map(i=>i.value);
+    const colors = (fin?.indicators||[]).map(i=>STATUS_COLOR[i.status]);
+    if(labels.length){
+      setChartEmpty('chart4', false);
+      chartInstances['chart4'] = new Chart(ctx4, {
+        type:'bar',
+        data:{ labels, datasets:[{ data:values, backgroundColor:colors, borderRadius:8, maxBarThickness:52 }]},
+        options: baseOptions({
+          plugins:{ legend:{display:false}, tooltip: baseOptions().plugins.tooltip, datalabels: barDataLabels(false) },
+          scales:{
+            y:{ beginAtZero:true, max:130, grid:{color:'rgba(255,255,255,0.045)'}, ticks:{color:'#6b7299', font:{family:'JetBrains Mono'}, callback:v=>v+'%'} },
+            x:{ grid:{display:false}, ticks:{color:'#aab0d4', font:{size:11,weight:'600'}} }
+          },
+          animation:{ duration:900, easing:'easeOutCubic' }
+        })
+      });
+    } else {
+      setChartEmpty('chart4', true);
+    }
+  }
+
+  const ctx5 = document.getElementById('chart5');
+  if(ctx5){
+    if(chartInstances['chart5']) chartInstances['chart5'].destroy();
+    if(trend && trend.series && Object.keys(trend.series).length){
+      setChartEmpty('chart5', false);
+      const datasets = Object.keys(trend.series).map(cat=>({
+        label: catLabel(categories, cat),
+        data: trend.series[cat],
+        borderColor: CAT_COLOR[cat] || '#31d0ff',
+        backgroundColor: 'transparent',
+        borderWidth: 2.3,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        tension: .35
+      }));
+      chartInstances['chart5'] = new Chart(ctx5, {
+        type:'line',
+        data:{ labels: trend.labels, datasets },
+        options: baseOptions({
+          plugins:{ legend:{ display:true, position:'top', labels:{ color:'#aab0d4', boxWidth:8, boxHeight:8, usePointStyle:true, font:{size:9.5} } },
+                    tooltip: baseOptions().plugins.tooltip },
+          scales:{
+            y:{ beginAtZero:true, max:110, grid:{color:'rgba(255,255,255,0.045)'}, ticks:{color:'#6b7299', font:{size:9,family:'JetBrains Mono'}, callback:v=>v+'%'} },
+            x:{ grid:{display:false}, ticks:{color:'#6b7299', font:{size:9}} }
+          },
+          animation:{ duration:1000, easing:'easeOutCubic' }
+        })
+      });
+    } else {
+      setChartEmpty('chart5', true);
+    }
+  }
+}
+
+function statusIcon(v){ return v>=100 ? '✓' : v>=70 ? '↗' : v>=40 ? '•' : '!'; }
+
+function renderIndicatorTable(indicators){
+  let rows = `<tr><th>Indicateur</th><th>Objectif</th><th>Réalisation</th><th>Taux</th><th>Poids</th><th>Statut</th></tr>`;
+  indicators.forEach(i=>{
+    const warnTitle = i.anomaly ? (i.note ? `Donnée à vérifier — note source : "${i.note}"` : 'Donnée à vérifier') : '';
+    rows += `<tr>
+      <td class="ind-name">${i.anomaly ? `<i class="fa-solid fa-triangle-exclamation warn" title="${warnTitle}"></i>` : ''}${i.name}</td>
+      <td>${fmtNum(i.objectif)}</td>
+      <td>${fmtNum(i.realisation)}</td>
+      <td style="font-weight:700;color:${STATUS_COLOR[i.status]}">${i.value.toFixed(1)}%</td>
+      <td>${i.poids}% <span class="weight-bar-bg"><span class="weight-bar-fill" style="width:${Math.min(100,i.poids*3)}%"></span></span></td>
+      <td><span class="status-chip status-${i.status}">${statusIcon(i.value)} ${i.status}</span></td>
+    </tr>`;
+  });
+  return rows;
+}
+
+function openDetail(category){
+  if(!currentData || !currentData.categories) return;
+  const modal = document.getElementById('detailModal');
+  const title = document.getElementById('detailTitle');
+  const table = document.getElementById('detailTable');
+  const tag = document.getElementById('detailScoreTag');
+  const footnote = document.getElementById('detailFootnote');
+  const ctx = document.getElementById('detailChart');
+  if(detailChartInstance){ detailChartInstance.destroy(); detailChartInstance=null; }
+
+  if(category === 'global'){
+    title.innerHTML = '<i class="fa-solid fa-globe"></i> Vue globale — Objectifs 2025';
+    tag.textContent = currentData.global_score.toFixed(1)+'%';
+    tag.style.background = STATUS_COLOR[statusFor(currentData.global_score)]+'22';
+    tag.style.color = STATUS_COLOR[statusFor(currentData.global_score)];
+
+    const cats = currentData.categories;
+    let rows = `<tr><th>Pilier</th><th>Score</th><th>Indicateurs</th><th>Statut</th></tr>`;
+    Object.keys(cats).forEach(c=>{
+      const st = statusFor(cats[c].score);
+      const label = catLabel(cats, c);
+      rows += `<tr><td class="ind-name">${label}</td><td style="font-weight:700;color:${STATUS_COLOR[st]}">${cats[c].score.toFixed(1)}%</td><td>${(cats[c].indicators||[]).length}</td><td><span class="status-chip status-${st}">${st}</span></td></tr>`;
+    });
+    table.innerHTML = rows;
+
+    const labels = Object.keys(cats).map(c=>catLabel(cats, c));
+    const values = Object.keys(cats).map(c=>cats[c].score);
+    const colors = Object.keys(cats).map(c=>CAT_COLOR[c]);
+    detailChartInstance = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[{ data:values, backgroundColor:colors, borderRadius:8, maxBarThickness:60 }]},
+      options: baseOptions({ plugins:{ datalabels: barDataLabels(false) }, scales:{ y:{beginAtZero:true,max:110,grid:{color:'rgba(255,255,255,0.06)'},ticks:{color:'#6b7299',callback:v=>v+'%',font:{family:'JetBrains Mono'}}}, x:{grid:{display:false},ticks:{color:'#aab0d4',font:{weight:'600'}}} } })
+    });
+    footnote.textContent = `Score global pondéré : ${currentData.global_score.toFixed(1)}% sur ${currentData.indicators_count} indicateurs suivis${currentData.anomalies_count ? ' · ' + currentData.anomalies_count + ' à vérifier' : ''}.`;
+    modal.classList.add('active');
+    return;
+  }
+
+  if(category === 'FWA'){
+    let fwa=null;
+    Object.values(currentData.categories).forEach(c=>{ (c.indicators||[]).forEach(i=>{ if(i.name && i.name.toUpperCase().includes('FWA')) fwa=i; }); });
+    if(fwa){
+      // Le titre reprend le nom EXACT de l'indicateur tel qu'il figure dans Excel.
+      title.innerHTML = `<i class="fa-solid fa-wifi"></i> ${fwa.name} — Détails`;
+      const st = statusFor(fwa.value);
+      tag.textContent = fwa.value.toFixed(1)+'%'; tag.style.background=STATUS_COLOR[st]+'22'; tag.style.color=STATUS_COLOR[st];
+      table.innerHTML = renderIndicatorTable([fwa]);
+      footnote.textContent = `Objectif ${fmtNum(fwa.objectif)} clients · Réalisation ${fmtNum(fwa.realisation)} clients.`;
+      detailChartInstance = new Chart(ctx, { type:'bar', data:{ labels:['Objectif','Réalisation'], datasets:[{ data:[100, fwa.value], backgroundColor:['#5c6390', STATUS_COLOR[st]], borderRadius:8, maxBarThickness:70 }]},
+        options: baseOptions({ plugins:{ datalabels: barDataLabels(false) }, scales:{ y:{beginAtZero:true,max:130,grid:{color:'rgba(255,255,255,0.06)'},ticks:{color:'#6b7299',callback:v=>v+'%',font:{family:'JetBrains Mono'}}}, x:{grid:{display:false},ticks:{color:'#aab0d4'}} } }) });
+    }else{
+      title.innerHTML = '<i class="fa-solid fa-wifi"></i> FWA — Détails';
+      table.innerHTML = `<tr><th>Aucune donnée FWA</th></tr>`;
+    }
+    modal.classList.add('active');
+    return;
+  }
+
+  const catData = currentData.categories[category];
+  const catLbl = catLabel(currentData.categories, category);
+  title.innerHTML = `<i class="fa-solid ${CAT_ICON[category]||'fa-chart-pie'}"></i> ${catLbl} — Détails`;
+  if(!catData || !catData.indicators || catData.indicators.length===0){
+    table.innerHTML = `<tr><th>Aucun indicateur trouvé</th></tr>`;
+    footnote.textContent = "Vérifiez les données dans le fichier Excel.";
+    modal.classList.add('active');
+    return;
+  }
+  const st = statusFor(catData.score);
+  tag.textContent = catData.score.toFixed(1)+'%'; tag.style.background=STATUS_COLOR[st]+'22'; tag.style.color=STATUS_COLOR[st];
+  table.innerHTML = renderIndicatorTable(catData.indicators);
+  const anomN = catData.indicators.filter(i=>i.anomaly).length;
+  footnote.textContent = `Score ${catLbl} : ${catData.score.toFixed(1)}% · ${catData.indicators.length} indicateurs pondérés${anomN ? ' · ' + anomN + ' à vérifier' : ''}.`;
+
+  const labels = catData.indicators.map(i=>i.name);
+  const values = catData.indicators.map(i=>i.value);
+  const colors = catData.indicators.map(i=>STATUS_COLOR[i.status]);
+  detailChartInstance = new Chart(ctx, {
+    type:'bar',
+    data:{ labels, datasets:[{ data:values, backgroundColor:colors, borderRadius:8, maxBarThickness:52 }]},
+    options: baseOptions({ plugins:{ datalabels: barDataLabels(false) }, scales:{ y:{beginAtZero:true,max:130,grid:{color:'rgba(255,255,255,0.06)'},ticks:{color:'#6b7299',callback:v=>v+'%',font:{family:'JetBrains Mono'}}}, x:{grid:{display:false},ticks:{color:'#aab0d4',font:{size:10}}} } })
+  });
+  modal.classList.add('active');
+}
+
+function closeModal(){
+  document.getElementById('detailModal').classList.remove('active');
+  if(detailChartInstance){ detailChartInstance.destroy(); detailChartInstance=null; }
+}
+
+document.querySelectorAll('.kpi-card, .chart-box').forEach(el=>{
+  el.addEventListener('click', ()=>{ const cat = el.dataset.category; if(cat) openDetail(cat); });
+});
+document.getElementById('closeModal').addEventListener('click', closeModal);
+document.getElementById('detailModal').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeModal(); closeChat(); } });
+document.getElementById('retryBtn').addEventListener('click', ()=> window.location.reload());
+
+document.getElementById('reloadBtn').addEventListener('click', async (e)=>{
+  const btn = e.currentTarget;
+  btn.classList.add('spinning');
+  try{
+    const res = await fetch(RELOAD_URL, { cache:'no-store' });
+    const data = await res.json();
+    if(data && data.categories && Object.keys(data.categories).length){
+      currentData = data; lastFetchTime = Date.now(); hasLoadedOnce = true;
+      document.getElementById('loadingOverlay').classList.add('hidden');
+      updateDashboard(data);
+      document.getElementById('indicatorCount').textContent = data.indicators_count||0;
+      document.getElementById('lastUpdate').textContent = data.timestamp||'--';
+      document.getElementById('livePill').classList.remove('offline');
+      document.getElementById('livePill').querySelector('span:last-child').textContent = 'LIVE';
+    }
+  }catch(err){ console.error(err); }
+  setTimeout(()=>btn.classList.remove('spinning'), 600);
+});
+
+function updateClock(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString('fr-FR'); }
+function updateAgo(){
+  const el = document.getElementById('refresh-ago');
+  if(!lastFetchTime){ el.textContent='--'; return; }
+  const s = Math.round((Date.now()-lastFetchTime)/1000);
+  el.textContent = s<1 ? "l'instant" : s+'s';
+}
+setInterval(updateClock, 1000); updateClock();
+setInterval(updateAgo, 1000);
+
+async function init(){
+  await fetchData();
+  setInterval(fetchData, POLL_MS);
+  checkChatStatus();
+}
+init();
+
+/* ================= Assistant IA (chatbot) ================= */
+let chatHistory = [];
+let chatAvailable = false;
+let chatSending = false;
+
+const chatFab = document.getElementById('chatFab');
+const chatFabDot = document.getElementById('chatFabDot');
+const chatPanel = document.getElementById('chatPanel');
+const chatBody = document.getElementById('chatBody');
+const chatInput = document.getElementById('chatInput');
+const chatSend = document.getElementById('chatSend');
+const chatStatusLine = document.getElementById('chatStatusLine');
+const chatSuggestions = document.getElementById('chatSuggestions');
+
+async function checkChatStatus(){
+  try{
+    const res = await fetch(CHAT_STATUS_URL, { cache:'no-store' });
+    const st = await res.json();
+    chatAvailable = !!(st.sdk_installed && st.api_key_configured);
+    if(chatAvailable){
+      chatStatusLine.classList.remove('off');
+      chatStatusLine.innerHTML = '<span class="dot"></span><span>En ligne · '+ (st.model||'IA') +'</span>';
+      chatFabDot.classList.remove('off');
+    }else{
+      chatStatusLine.classList.add('off');
+      chatFabDot.classList.add('off');
+      const reason = !st.sdk_installed
+        ? "SDK IA non installé côté serveur"
+        : "Clé API IA non configurée";
+      chatStatusLine.innerHTML = '<span class="dot"></span><span>Indisponible</span>';
+      chatStatusLine.title = reason;
+    }
+  }catch(e){
+    chatAvailable = false;
+    chatStatusLine.classList.add('off');
+    chatFabDot.classList.add('off');
+    chatStatusLine.innerHTML = '<span class="dot"></span><span>Hors ligne</span>';
+  }
+}
+setInterval(checkChatStatus, 15000);
+
+function openChat(){
+  chatPanel.classList.add('open');
+  chatInput.focus();
+}
+function closeChat(){ chatPanel.classList.remove('open'); }
+chatFab.addEventListener('click', ()=> chatPanel.classList.contains('open') ? closeChat() : openChat());
+document.getElementById('chatClose').addEventListener('click', closeChat);
+
+function addChatMessage(role, text){
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + role;
+  div.textContent = text;
+  chatBody.appendChild(div);
+  chatBody.scrollTop = chatBody.scrollHeight;
+  return div;
+}
+function addTypingIndicator(){
+  const div = document.createElement('div');
+  div.className = 'chat-typing';
+  div.id = 'chatTyping';
+  div.innerHTML = '<span></span><span></span><span></span>';
+  chatBody.appendChild(div);
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+function removeTypingIndicator(){
+  const el = document.getElementById('chatTyping');
+  if(el) el.remove();
+}
+
+async function sendChatMessage(text){
+  text = (text||'').trim();
+  if(!text || chatSending) return;
+  chatSending = true;
+  chatSend.disabled = true;
+  chatSuggestions.style.display = 'none';
+
+  addChatMessage('user', text);
+  chatHistory.push({ role:'user', content:text });
+  chatInput.value = '';
+  chatInput.style.height='auto';
+  addTypingIndicator();
+
+  try{
+    const res = await fetch(CHAT_URL, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ message:text, history: chatHistory.slice(0,-1) })
+    });
+    const data = await res.json();
+    removeTypingIndicator();
+    if(!res.ok || data.error){
+      addChatMessage('error', data.error || "Une erreur est survenue.");
+      chatHistory.pop();
+    }else{
+      addChatMessage('assistant', data.reply || '(réponse vide)');
+      chatHistory.push({ role:'assistant', content:data.reply || '' });
+    }
+  }catch(err){
+    removeTypingIndicator();
+    addChatMessage('error', "Impossible de contacter le serveur (" + err.message + ").");
+    chatHistory.pop();
+  }finally{
+    chatSending = false;
+    chatSend.disabled = false;
+  }
+}
+
+chatSend.addEventListener('click', ()=> sendChatMessage(chatInput.value));
+chatInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendChatMessage(chatInput.value);
+  }
+});
+chatInput.addEventListener('input', ()=>{
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(90, chatInput.scrollHeight) + 'px';
+});
+chatSuggestions.querySelectorAll('.chat-chip').forEach(chip=>{
+  chip.addEventListener('click', ()=> sendChatMessage(chip.dataset.q));
+});
+</script>
+</body>
+</html>
