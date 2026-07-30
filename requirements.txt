@@ -7,3 +7,5 @@ google-genai
 
 gunicorn
 
+gspread
+google-auth
