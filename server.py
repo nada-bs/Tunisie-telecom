@@ -133,7 +133,7 @@ from google.oauth2.service_account import Credentials
 SCORE_SHEET_ID = os.environ.get('SCORE_SHEET_ID', '').strip()
 OBJ_SHEET_ID = os.environ.get('OBJ_SHEET_ID', '').strip()
 
-_gc = None
+_creds = None
 _gsheets_error = None
 try:
     creds_json = os.environ.get('GOOGLE_CREDENTIALS', '').strip()
@@ -141,11 +141,28 @@ try:
         raise RuntimeError("Variable d'environnement GOOGLE_CREDENTIALS absente.")
     creds_dict = json.loads(creds_json)
     scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
-    creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
-    _gc = gspread.authorize(creds)
+    _creds = Credentials.from_service_account_info(creds_dict, scopes=scopes)
 except Exception as e:
     _gsheets_error = str(e)
     traceback.print_exc()
+
+
+def _get_gspread_client():
+    """Crée un NOUVEAU client gspread à chaque appel, au lieu de réutiliser
+    un client/connexion unique créé au démarrage.
+
+    Pourquoi : sur le plan gratuit de Render, le serveur se met en veille
+    après une période d'inactivité. À son réveil, une connexion HTTPS
+    gardée en mémoire depuis avant la mise en veille peut être "périmée"
+    côté réseau, ce qui provoque des erreurs SSL du type
+    "decryption failed or bad record mac" lors du premier appel à l'API
+    Google Sheets. Recréer le client (donc une connexion neuve) à chaque
+    cycle de lecture (toutes les WATCH_INTERVAL secondes) évite ce piège,
+    au prix d'un tout petit coût supplémentaire négligeable.
+    """
+    if _creds is None:
+        raise RuntimeError(f"Credentials Google non initialisés : {_gsheets_error}")
+    return gspread.authorize(_creds)
 
 
 def _parse_numeric_cell(val):
@@ -197,7 +214,8 @@ def _values_to_df(values):
 
 
 def _open_worksheet(sheet_id, worksheet_title):
-    sh = _gc.open_by_key(sheet_id)
+    gc = _get_gspread_client()
+    sh = gc.open_by_key(sheet_id)
     return sh.worksheet(worksheet_title)
 
 
@@ -250,20 +268,32 @@ def parse_calcul_score():
         if not name_src:
             continue
 
-        poids = _parse_numeric_cell(c4) if pd.notna(c4) else None
-        poids = poids if poids is not None else 0
-        if poids <= 0:
-            continue
+        poids_raw = _parse_numeric_cell(c4) if pd.notna(c4) else None
+        poids = poids_raw if poids_raw is not None else 0
 
         note = str(c9).strip() if pd.notna(c9) else None
         if note and 'annuler' in norm_key(note):
             continue
 
-        name = clean_name(name_src)
         objectif = _parse_numeric_cell(c5) if pd.notna(c5) else None
         realisation = _parse_numeric_cell(c6) if pd.notna(c6) else None
-        taux_frac = _parse_numeric_cell(c7) if pd.notna(c7) else None
-        taux_frac = taux_frac if taux_frac is not None else 0
+        taux_frac_raw = _parse_numeric_cell(c7) if pd.notna(c7) else None
+
+        # On affiche un indicateur dès qu'il a un NOM et AU MOINS une vraie
+        # donnée chiffrée (objectif, réalisation ou taux), même si son
+        # poids est à 0 dans Excel/Google Sheets. Un poids à 0 signifie
+        # juste que l'indicateur ne compte pas dans le score pondéré du
+        # pilier (contribution nulle, mathématiquement neutre) — il reste
+        # légitime de l'afficher pour information (ex: "pos", "Jugement").
+        # En revanche, une ligne totalement vide (aucune des 3 valeurs
+        # renseignée) est ignorée : c'est probablement une ligne de
+        # catégorie/sous-titre sans indicateur réel.
+        has_real_data = (objectif is not None) or (realisation is not None) or (taux_frac_raw is not None)
+        if not has_real_data:
+            continue
+
+        name = clean_name(name_src)
+        taux_frac = taux_frac_raw if taux_frac_raw is not None else 0
         taux_pct = taux_frac * 100
         score_contrib = poids * taux_frac
 
@@ -362,7 +392,7 @@ def parse_objectifs_trend():
 
 
 def build_payload():
-    if _gc is None:
+    if _creds is None:
         raise RuntimeError(f"Connexion Google Sheets impossible : {_gsheets_error}")
     if not SCORE_SHEET_ID:
         raise RuntimeError("Variable d'environnement SCORE_SHEET_ID absente.")
@@ -582,7 +612,7 @@ def reload_data():
 @app.route('/api/health')
 def health():
     return jsonify({
-        'gsheets_connected': _gc is not None,
+        'gsheets_connected': _creds is not None,
         'gsheets_error': _gsheets_error,
         'score_sheet_id_set': bool(SCORE_SHEET_ID),
         'obj_sheet_id_set': bool(OBJ_SHEET_ID),
@@ -601,7 +631,7 @@ if __name__ == '__main__':
     print('\n' + '=' * 62)
     print('  CENTRE DE PILOTAGE — serveur temps réel (Google Sheets)')
     print('=' * 62)
-    print(f"  Connexion Google Sheets : {'OK' if _gc else 'ERREUR -> ' + str(_gsheets_error)}")
+    print(f"  Connexion Google Sheets : {'OK' if _creds else 'ERREUR -> ' + str(_gsheets_error)}")
     print(f"  SCORE_SHEET_ID défini   : {bool(SCORE_SHEET_ID)}")
     print(f"  OBJ_SHEET_ID défini     : {bool(OBJ_SHEET_ID)}")
     print(f"  Rafraîchissement        : toutes les {WATCH_INTERVAL}s")

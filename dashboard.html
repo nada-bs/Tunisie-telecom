@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Centre de Pilotage TT — Objectifs 2025</title>
+<title>KPIs DRT Ben Arous — Objectifs 2025</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -48,6 +48,25 @@
   --font-display:'Space Grotesk',sans-serif;
   --font-body:'Inter',sans-serif;
 }
+
+/* ---------- Thème clair (activé via body.light-mode) ---------- */
+body.light-mode{
+  --bg-0:#eef1f8;
+  --bg-1:#f7f9fd;
+  --bg-2:#e4e9f5;
+  --panel:rgba(20,24,50,0.045);
+  --panel-hover:rgba(20,24,50,0.08);
+  --border:rgba(20,24,50,0.1);
+  --border-hover:rgba(20,24,50,0.22);
+  --tx-0:#12162c;
+  --tx-1:#454b70;
+  --tx-2:#7f86ab;
+}
+body.light-mode .detail-card,
+body.light-mode .chat-panel{
+  background:linear-gradient(180deg, #ffffff, #eef1f8);
+}
+body.light-mode ::-webkit-scrollbar-thumb{background:#c3c9e0;}
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{
   width:100vw;height:100vh;overflow:hidden;
@@ -203,6 +222,14 @@ html,body{
 .reload-btn i{transition:transform .5s;}
 .reload-btn.spinning i{animation:spin .7s linear infinite;}
 
+.theme-toggle{
+  display:flex;align-items:center;justify-content:center;
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  background:var(--panel);border:1px solid var(--border);color:var(--tx-1);
+  cursor:pointer;transition:.25s;font-size:13px;
+}
+.theme-toggle:hover{border-color:var(--border-hover);color:var(--tx-0);background:var(--panel-hover);transform:rotate(15deg);}
+
 .kpi-card{
   background:var(--panel);
   border:1px solid var(--border);
@@ -255,19 +282,37 @@ html,body{
 
 .kpi-global{
   grid-column:5;grid-row:3;
-  flex-direction:column;align-items:center;justify-content:center;gap:.3vh;
+  flex-direction:column;align-items:center;justify-content:center;gap:.4vh;
   text-align:center;
+  background:
+    radial-gradient(ellipse 140% 100% at 50% -10%, rgba(34,217,154,0.16), transparent 60%),
+    var(--panel);
+  border:1px solid rgba(34,217,154,0.4);
+  box-shadow:0 0 0 1px rgba(34,217,154,0.06), 0 18px 46px rgba(34,217,154,0.12);
 }
-.kpi-global .gauge-wrap{width:clamp(76px,6.6vw,100px);height:clamp(76px,6.6vw,100px);}
+.kpi-global:hover{
+  border-color:rgba(34,217,154,0.65);
+  box-shadow:0 0 0 1px rgba(34,217,154,0.1), 0 20px 54px rgba(34,217,154,0.24);
+}
+.kpi-global::before{
+  content:'\f091';font-family:'Font Awesome 6 Free';font-weight:900;
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  font-size:10px;color:var(--s-excellent);opacity:.5;letter-spacing:2px;
+}
+.kpi-global .glow{background:var(--s-excellent);width:200px;height:200px;opacity:.22;top:-70px;}
+.kpi-global .gauge-wrap{width:clamp(86px,7.4vw,116px);height:clamp(86px,7.4vw,116px);}
+.kpi-global .gauge-track{stroke:rgba(34,217,154,0.14);}
 .kpi-global .gauge-wrap::before{
-  content:'';position:absolute;inset:-14%;border-radius:50%;
-  background:conic-gradient(from 0deg, transparent 0deg, rgba(49,208,255,.28) 40deg, transparent 90deg);
+  content:'';position:absolute;inset:-16%;border-radius:50%;
+  background:conic-gradient(from 0deg, transparent 0deg, rgba(34,217,154,.5) 45deg, transparent 100deg);
   animation:radarSpin 3.4s linear infinite;
   pointer-events:none;
 }
 @keyframes radarSpin{to{transform:rotate(360deg);}}
-.kpi-global .gauge-label{font-size:clamp(16px,1.5vw,22px);}
-.kpi-global .kpi-label{margin-top:2px;}
+.kpi-global .gauge-label{font-size:clamp(18px,1.7vw,25px);}
+.kpi-global .kpi-label{
+  margin-top:4px;color:var(--s-excellent);font-weight:700;font-size:11px;letter-spacing:1.4px;
+}
 .kpi-global .kpi-value{font-size:clamp(11px,1vw,13px);font-weight:500;font-family:var(--font-body);color:var(--tx-1);}
 
 .chart-box{
@@ -528,12 +573,13 @@ html,body{
     <div class="brand">
       <div class="brand-mark"><i class="fa-solid fa-tower-broadcast"></i></div>
       <div class="brand-text">
-        <h1>Centre de Pilotage TT</h1>
+        <h1>KPIs DRT Ben Arous</h1>
         <span>Objectifs 2025 · Performance Régionale</span>
       </div>
     </div>
     <div class="header-right">
       <div class="anomaly-pill" id="anomalyPill" title="Indicateurs avec un objectif atteint à moins de 50%"><i class="fa-solid fa-triangle-exclamation"></i><span id="anomalyCount">0</span> à vérifier</div>
+      <button class="theme-toggle" id="themeToggle" title="Changer de thème"><i class="fa-solid fa-sun"></i></button>
       <button class="reload-btn" id="reloadBtn"><i class="fa-solid fa-rotate"></i> Actualiser</button>
       <span class="source-badge" id="sourceBadge">Excel</span>
       <div class="live-pill" id="livePill"><span class="live-dot"></span><span>LIVE</span></div>
@@ -597,7 +643,7 @@ html,body{
   <div class="kpi-card kpi-global enter" data-category="global">
     <div class="glow"></div>
     <div class="gauge-wrap"><svg viewBox="0 0 80 80"><circle class="gauge-track" cx="40" cy="40" r="34"/><circle class="gauge-fill" id="gauge-global" cx="40" cy="40" r="34"/></svg><div class="gauge-label" id="gaugeLabel-global">--</div></div>
-    <div class="kpi-label"><i class="fa-solid fa-star"></i> Score Global</div>
+    <div class="kpi-label"><i class="fa-solid fa-trophy"></i> Score Global</div>
     <div class="kpi-value" id="kpi-global">Objectifs 2025</div>
   </div>
 
@@ -1156,6 +1202,23 @@ document.getElementById('reloadBtn').addEventListener('click', async (e)=>{
     }
   }catch(err){ console.error(err); }
   setTimeout(()=>btn.classList.remove('spinning'), 600);
+});
+
+/* ================= Thème clair / sombre ================= */
+const themeToggleBtn = document.getElementById('themeToggle');
+function applyTheme(theme){
+  document.body.classList.toggle('light-mode', theme === 'light');
+  const icon = themeToggleBtn.querySelector('i');
+  icon.className = theme === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+  themeToggleBtn.title = theme === 'light' ? 'Passer en mode sombre' : 'Passer en mode clair';
+  try{ localStorage.setItem('dashboard-theme', theme); }catch(e){}
+}
+let savedTheme = 'dark';
+try{ savedTheme = localStorage.getItem('dashboard-theme') || 'dark'; }catch(e){}
+applyTheme(savedTheme);
+themeToggleBtn.addEventListener('click', ()=>{
+  const isLight = document.body.classList.contains('light-mode');
+  applyTheme(isLight ? 'dark' : 'light');
 });
 
 function updateClock(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString('fr-FR'); }
