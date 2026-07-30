@@ -178,22 +178,21 @@ def _parse_numeric_cell(val):
 
 
 def _values_to_df(values):
-    """Convertit une liste de listes (gspread get_all_values) en DataFrame,
-    en essayant de convertir chaque colonne en numérique (comme le ferait
-    pd.read_excel), et en remplaçant les chaînes vides par NaN.
+    """Convertit une liste de listes (gspread get_all_values) en DataFrame
+    de TEXTE BRUT (juste les chaînes vides -> NaN). Volontairement, cette
+    fonction NE tente PAS de deviner quelles colonnes sont numériques
+    (une ancienne version le faisait par colonne entière, mais c'était peu
+    fiable dès qu'une colonne mélangeait texte/vide/nombres : elle
+    désactivait la conversion pour TOUTE la colonne, laissant des valeurs
+    comme "9,5" en texte brut, ce qui faisait planter float() plus loin).
 
-    Une colonne n'est convertie en numérique que si au moins 80% de ses
-    valeurs non vides s'interprètent comme des nombres — sinon elle reste
-    du texte (cas des colonnes "Pilier", "Indicateur", "note", etc.).
+    La conversion numérique se fait maintenant explicitement, cellule par
+    cellule, à l'endroit où le code sait précisément ce que représente
+    chaque colonne (voir parse_calcul_score / parse_objectifs_trend, qui
+    appellent _parse_numeric_cell() directement sur les champs concernés).
     """
     df = pd.DataFrame(values)
     df = df.replace('', pd.NA)
-    for col in df.columns:
-        parsed = df[col].apply(lambda v: _parse_numeric_cell(v) if pd.notna(v) else None)
-        non_na_before = df[col].notna().sum()
-        non_na_after = parsed.notna().sum()
-        if non_na_before > 0 and non_na_after >= non_na_before * 0.8:
-            df[col] = parsed
     return df
 
 
@@ -232,8 +231,9 @@ def parse_calcul_score():
         c0, c1, c2, c3, c4, c5, c6, c7, c8, c9 = r
 
         empties = [pd.isna(x) for x in (c1, c2, c3, c4, c5, c6, c7)]
-        if pd.notna(c0) and all(empties) and pd.notna(c8):
-            global_score = float(c8) * 100
+        c8_num = _parse_numeric_cell(c8) if pd.notna(c8) else None
+        if pd.notna(c0) and all(empties) and c8_num is not None:
+            global_score = c8_num * 100
             continue
 
         if pd.notna(c0) and str(c0).strip():
@@ -243,9 +243,6 @@ def parse_calcul_score():
         if not pilier_key:
             continue
 
-        # On mémorise le texte EXACT du pilier tel qu'écrit dans Google
-        # Sheets (première occurrence rencontrée), pour l'afficher tel quel
-        # côté dashboard, sans dépendre d'un libellé codé en dur.
         if pilier_key not in cat_label_raw and current_pilier_raw:
             cat_label_raw[pilier_key] = current_pilier_raw
 
@@ -253,7 +250,8 @@ def parse_calcul_score():
         if not name_src:
             continue
 
-        poids = float(c4) if pd.notna(c4) else 0
+        poids = _parse_numeric_cell(c4) if pd.notna(c4) else None
+        poids = poids if poids is not None else 0
         if poids <= 0:
             continue
 
@@ -262,9 +260,10 @@ def parse_calcul_score():
             continue
 
         name = clean_name(name_src)
-        objectif = float(c5) if pd.notna(c5) else None
-        realisation = float(c6) if pd.notna(c6) else None
-        taux_frac = float(c7) if pd.notna(c7) else 0
+        objectif = _parse_numeric_cell(c5) if pd.notna(c5) else None
+        realisation = _parse_numeric_cell(c6) if pd.notna(c6) else None
+        taux_frac = _parse_numeric_cell(c7) if pd.notna(c7) else None
+        taux_frac = taux_frac if taux_frac is not None else 0
         taux_pct = taux_frac * 100
         score_contrib = poids * taux_frac
 
