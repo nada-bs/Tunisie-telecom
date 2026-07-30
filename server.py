@@ -2,18 +2,21 @@
 """
 CENTRE DE PILOTAGE — Backend Flask (temps réel + assistant IA)
 ================================================================
-VERSION GOOGLE SHEETS (adaptée pour déploiement Render)
+VERSION GOOGLE SHEETS (déploiement Render)
 --------------------------------------------------------------
-Différence avec la version originale : les données ne sont plus lues
-depuis des fichiers .xlsx locaux (impossible à mettre à jour "en direct"
-sur Render, car le disque est réécrit uniquement lors d'un déploiement Git),
-mais depuis deux Google Sheets, via un compte de service Google (accès
-en LECTURE SEULE, feuilles gardées privées — pas de "Publier sur le web").
+Les données sont lues depuis deux Google Sheets (comptes de service,
+accès en lecture seule, feuilles privées), au lieu de fichiers .xlsx
+locaux (impossible à mettre à jour "en direct" sur Render, car le disque
+n'est réécrit que lors d'un déploiement Git).
 
-Le thread de fond ne surveille plus un mtime de fichier : il re-télécharge
-les données depuis Google Sheets toutes les WATCH_INTERVAL secondes et ne
-remplace le cache que si les données ont réellement changé (comparaison
-par hash), pour ne pas spammer les logs / recalculer inutilement.
+Le thread de fond re-télécharge les données depuis Google Sheets toutes
+les WATCH_INTERVAL secondes et ne remplace le cache que si les données ont
+réellement changé (comparaison par hash), pour éviter de spammer les logs.
+
+IMPORTANT : Google Sheets renvoie le TEXTE AFFICHÉ dans chaque cellule
+(via get_all_values), pas la valeur numérique brute. Une cellule formatée
+en pourcentage arrive donc sous la forme "100%" (texte), pas 1.0 (nombre).
+La fonction _parse_numeric_cell() ci-dessous gère cette conversion.
 
 ------------------------------------------------------------------
 CONFIGURATION REQUISE (variables d'environnement, sur Render : Environment)
@@ -27,22 +30,26 @@ CONFIGURATION REQUISE (variables d'environnement, sur Render : Environment)
                            "Objectifs 2025"
                            (peut être le MÊME ID que SCORE_SHEET_ID si tu
                            mets les deux onglets dans le même classeur)
-  GEMINI_API_KEY         -> inchangé par rapport à l'original
+  GEMINI_API_KEY         -> clé API Gemini pour l'assistant IA (optionnel)
 
-N'OUBLIE PAS : partage chaque Google Sheet (bouton "Partager") avec
+N'oublie pas de partager chaque Google Sheet (bouton "Partager") avec
 l'adresse email du compte de service (champ "client_email" dans le JSON),
 avec le rôle "Lecteur". Les sheets restent privés pour tout le monde
 d'autre.
 
 ------------------------------------------------------------------
-requirements.txt : ajouter
+requirements.txt : doit contenir
 ------------------------------------------------------------------
+  flask
+  flask-cors
+  pandas
   gspread
   google-auth
+  google-genai   (optionnel, pour l'assistant IA)
 
 Lancement (identique) :
     pip install -r requirements.txt
-    python app.py
+    python server.py
 Puis ouvrir http://localhost:5000
 """
 from flask import Flask, jsonify, request, send_from_directory
@@ -105,6 +112,11 @@ def clean_name(name):
 
 
 def status_for(taux_pct):
+    """3 paliers de couleur :
+       - >= 100%           -> excellent (vert)
+       - > 80% et < 100%   -> warning   (orange)
+       - <= 80%            -> critical  (rouge)
+    """
     if taux_pct >= 100:
         return 'excellent'
     if taux_pct > 80:
@@ -136,21 +148,52 @@ except Exception as e:
     traceback.print_exc()
 
 
+def _parse_numeric_cell(val):
+    """Convertit une cellule Google Sheets (texte tel qu'affiché) en nombre.
+
+    Google Sheets, via get_all_values(), renvoie toujours du TEXTE — jamais
+    le nombre brut. Une cellule formatée en pourcentage arrive donc comme
+    "100%" (et pas 1.0). Cette fonction gère :
+      - les pourcentages :      "100%"   -> 1.0   (divisé par 100, comme
+                                                     le ferait Excel en interne)
+      - les espaces insécables/normaux utilisés comme séparateur de
+        milliers : "1 234"      -> 1234.0
+      - les virgules décimales à la française : "12,5" -> 12.5
+      - les chaînes vides ou non convertibles -> None
+    """
+    if val is None:
+        return None
+    s = str(val).strip()
+    if s == '':
+        return None
+    is_percent = s.endswith('%')
+    if is_percent:
+        s = s[:-1].strip()
+    s = s.replace('\xa0', '').replace(' ', '').replace(',', '.')
+    try:
+        f = float(s)
+    except ValueError:
+        return None
+    return f / 100 if is_percent else f
+
+
 def _values_to_df(values):
     """Convertit une liste de listes (gspread get_all_values) en DataFrame,
     en essayant de convertir chaque colonne en numérique (comme le ferait
-    pd.read_excel), et en remplaçant les chaînes vides par NaN."""
+    pd.read_excel), et en remplaçant les chaînes vides par NaN.
+
+    Une colonne n'est convertie en numérique que si au moins 80% de ses
+    valeurs non vides s'interprètent comme des nombres — sinon elle reste
+    du texte (cas des colonnes "Pilier", "Indicateur", "note", etc.).
+    """
     df = pd.DataFrame(values)
     df = df.replace('', pd.NA)
     for col in df.columns:
-        converted = pd.to_numeric(df[col], errors='coerce')
-        # On ne remplace la colonne par sa version numérique QUE si on n'a
-        # pas perdu trop de valeurs non vides dans la conversion (sinon
-        # c'est probablement une colonne de texte, ex: noms d'indicateurs).
+        parsed = df[col].apply(lambda v: _parse_numeric_cell(v) if pd.notna(v) else None)
         non_na_before = df[col].notna().sum()
-        non_na_after = converted.notna().sum()
+        non_na_after = parsed.notna().sum()
         if non_na_before > 0 and non_na_after >= non_na_before * 0.8:
-            df[col] = converted
+            df[col] = parsed
     return df
 
 
@@ -161,14 +204,17 @@ def _open_worksheet(sheet_id, worksheet_title):
 
 def parse_calcul_score():
     """
-    Identique à la version originale, mais la source des lignes est
-    maintenant l'onglet Google Sheets 'Calcul score' au lieu du fichier
-    telecom_data.xlsx.
+    Parse l'onglet Google Sheets 'Calcul score'.
 
     Colonnes attendues (sans en-tête, index 0-based) :
       0 = Pilier, 1 = Sous-catégorie, 2 = Indicateur, 3 = (vide),
       4 = Poids, 5 = Objectif 2025, 6 = Réalisation 2025,
       7 = Taux de réalisation, 8 = score, 9 = note
+
+    Certains indicateurs apparaissent deux fois (corrections en cours d'année) :
+      - note contenant "annuler" -> ligne ignorée
+      - sinon, entre deux lignes identiques (même pilier + même nom), on garde
+        la DERNIÈRE (valeur corrigée/à jour).
     """
     ws = _open_worksheet(SCORE_SHEET_ID, 'Calcul score')
     values = ws.get_all_values()
@@ -197,6 +243,9 @@ def parse_calcul_score():
         if not pilier_key:
             continue
 
+        # On mémorise le texte EXACT du pilier tel qu'écrit dans Google
+        # Sheets (première occurrence rencontrée), pour l'afficher tel quel
+        # côté dashboard, sans dépendre d'un libellé codé en dur.
         if pilier_key not in cat_label_raw and current_pilier_raw:
             cat_label_raw[pilier_key] = current_pilier_raw
 
@@ -247,6 +296,10 @@ def parse_calcul_score():
         cat_score = (score_sum / poids_sum * 100) if poids_sum > 0 else 0
         result[cat] = {
             'score': round(cat_score, 1),
+            # Libellé dynamique : texte exact lu dans la colonne "Pilier".
+            # Si l'utilisateur renomme "MOBILE" en "MOBILEE" (ou tout autre
+            # libellé) dans Google Sheets, le dashboard reprend
+            # automatiquement ce nouveau texte, sans modification de code.
             'label': cat_label_raw.get(cat, CAT_LABEL.get(cat, cat)),
             'indicators': ordered_indicators,
         }
@@ -259,9 +312,9 @@ def parse_calcul_score():
 
 
 def parse_objectifs_trend():
-    """Identique à l'original (header=2 -> on saute les 2 premières lignes
-    et on prend la 3e comme en-tête), mais la source est l'onglet Google
-    Sheets 'Objectifs 2025'."""
+    """Parse l'onglet Google Sheets 'Objectifs 2025' (header=2 -> on saute
+    les 2 premières lignes et on prend la 3e comme en-tête, comme le faisait
+    pd.read_excel(..., header=2) sur le fichier Excel d'origine)."""
     if not OBJ_SHEET_ID:
         return None
     try:
@@ -283,9 +336,10 @@ def parse_objectifs_trend():
     df['Pilier'] = df['Pilier'].ffill()
     df = df.dropna(subset=['Indicateur'])
 
-    # Conversion numérique des colonnes utilisées dans le calcul
+    # Conversion numérique des colonnes utilisées dans le calcul (gère
+    # aussi les pourcentages texte, ex: colonnes mensuelles en "xx%")
     for col in ['Poids', 'Objectif 2025'] + [m for m in MONTH_COLS if m in df.columns]:
-        df[col] = pd.to_numeric(df[col], errors='coerce')
+        df[col] = df[col].apply(lambda v: _parse_numeric_cell(v) if pd.notna(v) else None)
 
     labels_fr = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc']
     series = {}
@@ -389,7 +443,7 @@ threading.Thread(target=watcher_loop, daemon=True).start()
 
 
 # ---------------------------------------------------------------------------
-# Assistant IA (API Google Gemini — inchangé)
+# Assistant IA (API Google Gemini — gratuite, sans carte bancaire)
 # ---------------------------------------------------------------------------
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '').strip()
 CHAT_MODEL = 'gemini-2.5-flash'
