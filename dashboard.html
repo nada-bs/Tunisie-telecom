@@ -1062,7 +1062,7 @@ function updateCharts(categories, trend){
           }]
         },
         options: baseOptions({
-          plugins:{ legend:{ display:false }, tooltip: baseOptions().plugins.tooltip },
+          plugins:{ legend:{ display:false }, tooltip: baseOptions().plugins.tooltip, datalabels:{ display:false } },
           scales:{
             y:{ beginAtZero:true, max:110, grid:{color:'rgba(255,255,255,0.045)'}, ticks:{color:'#6b7299', font:{size:9,family:'JetBrains Mono'}, callback:v=>v+'%'} },
             x:{ grid:{display:false}, ticks:{color:'#6b7299', font:{size:9}} }
