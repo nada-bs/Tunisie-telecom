@@ -1039,24 +1039,30 @@ function updateCharts(categories, trend){
   const ctx5 = document.getElementById('chart5');
   if(ctx5){
     if(chartInstances['chart5']) chartInstances['chart5'].destroy();
-    if(trend && trend.series && Object.keys(trend.series).length){
+    const hasGlobalSeries = trend && Array.isArray(trend.global_series) && trend.global_series.some(v => v !== null && v !== undefined);
+    if(hasGlobalSeries){
       setChartEmpty('chart5', false);
-      const datasets = Object.keys(trend.series).map(cat=>({
-        label: catLabel(categories, cat),
-        data: trend.series[cat],
-        borderColor: CAT_COLOR[cat] || '#31d0ff',
-        backgroundColor: 'transparent',
-        borderWidth: 2.3,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        tension: .35
-      }));
       chartInstances['chart5'] = new Chart(ctx5, {
         type:'line',
-        data:{ labels: trend.labels, datasets },
+        data:{
+          labels: trend.labels,
+          datasets:[{
+            label: 'Score global',
+            data: trend.global_series,
+            borderColor: getVar('--s-excellent'),
+            backgroundColor: 'rgba(34,217,154,0.12)',
+            fill:true,
+            borderWidth: 2.6,
+            pointRadius: 3,
+            pointBackgroundColor: getVar('--s-excellent'),
+            pointBorderColor: 'transparent',
+            pointHoverRadius: 5,
+            tension: .35,
+            spanGaps: true
+          }]
+        },
         options: baseOptions({
-          plugins:{ legend:{ display:true, position:'top', labels:{ color:'#aab0d4', boxWidth:8, boxHeight:8, usePointStyle:true, font:{size:9.5} } },
-                    tooltip: baseOptions().plugins.tooltip },
+          plugins:{ legend:{ display:false }, tooltip: baseOptions().plugins.tooltip },
           scales:{
             y:{ beginAtZero:true, max:110, grid:{color:'rgba(255,255,255,0.045)'}, ticks:{color:'#6b7299', font:{size:9,family:'JetBrains Mono'}, callback:v=>v+'%'} },
             x:{ grid:{display:false}, ticks:{color:'#6b7299', font:{size:9}} }

@@ -388,7 +388,16 @@ def parse_objectifs_trend():
             weighted = (pct * weights).sum() / weights.sum() if weights.sum() else pct.mean()
             monthly_pct.append(round(float(weighted), 1) if pd.notna(weighted) else None)
         series[pilier_key] = monthly_pct
-    return {'labels': labels_fr, 'series': series}
+
+    # Score global mensuel : moyenne des piliers disponibles ce mois-là
+    # (on ignore les mois où un pilier n'a pas de valeur, plutôt que de
+    # compter 0, pour ne pas fausser artificiellement la courbe).
+    global_series = []
+    for i in range(12):
+        vals = [series[c][i] for c in series if series[c][i] is not None]
+        global_series.append(round(sum(vals) / len(vals), 1) if vals else None)
+
+    return {'labels': labels_fr, 'series': series, 'global_series': global_series}
 
 
 def build_payload():
